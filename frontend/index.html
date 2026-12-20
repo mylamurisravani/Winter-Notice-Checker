@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Is This Notice Still Valid?</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
+    form, .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+    input, textarea, button { width: 100%; box-sizing: border-box; padding: 0.6rem; margin-top: 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; }
+    button { background: #0f172a; color: #fff; font-weight: 600; cursor: pointer; border: none; }
+    button.secondary { background: #e2e8f0; color: #0f172a; width: auto; padding: 0.35rem 0.7rem; font-size: 0.85rem; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+    .badge { padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .ACTIVE { background: #dcfce7; color: #166534; }
+    .OUTDATED { background: #fee2e2; color: #991b1b; }
+    .UNKNOWN { background: #f1f5f9; color: #475569; }
+    .meta { font-size: 0.85rem; color: #64748b; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Is This Notice Still Valid?</h1>
+  <p>Campus &amp; winter expiry checker powered by AWS Lambda + DynamoDB.</p>
+
+  <form id="noticeForm">
+    <label>API Base URL (Lambda Function URL)
+      <input id="apiUrl" type="url" placeholder="https://xxxx.lambda-url.ap-south-1.on.aws/" required />
+    </label>
+    <label>Title
+      <input id="title" type="text" placeholder="Central Library Winter Timings" required />
+    </label>
+    <label>Message
+      <textarea id="message" rows="2" placeholder="Open 9 AM – 6 PM during exams." required></textarea>
+    </label>
+    <label>Valid Until (UTC date)
+      <input id="validUntil" type="date" value="2026-12-25" required />
+    </label>
+    <button type="submit">Post / Update Notice</button>
+  </form>
+
+  <div id="notices"></div>
+
+  <script>
+    const apiInput = document.getElementById("apiUrl");
+    const savedUrl = localStorage.getItem("winter_api_url");
+    if (savedUrl) apiInput.value = savedUrl;
+
+    const getBaseUrl = () => apiInput.value.trim().replace(/\/+$/, "");
+
+    async function loadNotices() {
+      const base = getBaseUrl();
+      if (!base) return;
+      localStorage.setItem("winter_api_url", base);
+      const res = await fetch(base);
+      const data = await res.json();
+      renderNotices(data.notices || []);
+    }
+
+    function renderNotices(notices) {
+      const container = document.getElementById("notices");
+      if (!notices.length) {
+        container.innerHTML = `<div class="card">No notices yet.</div>`;
+        return;
+      }
+      container.innerHTML = notices.map(n => `
+        <div class="card">
+          <div class="row">
+            <strong>${escapeHtml(n.title)}</strong>
+            <span class="badge ${n.status || "UNKNOWN"}">${n.status || "UNKNOWN"}</span>
+          </div>
+          <p>${escapeHtml(n.message || "")}</p>
+          <div class="row meta">
+            <span>ID: <code>${escapeHtml(n.notice_id)}</code> · Valid until: ${escapeHtml(n.valid_until)}</span>
+            <button class="secondary" onclick="expireNotice('${escapeJs(n.notice_id)}', '${escapeJs(n.title)}', '${escapeJs(n.message || "")}')">Set Expired                                                       
+              </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function expireNotice(notice_id, title, message) {
+      const base = getBaseUrl();
+      await fetch(base, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notice_id, title, message, valid_until: "2020-01-01" })
+      });
+      await loadNotices();
+    }
+    
+
+    document.getElementById("noticeForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const base = getBaseUrl();
+      const payload = {
+        title: document.getElementById("title").value.trim(),
+        message: document.getElementById("message").value.trim(),
+        valid_until: document.getElementById("validUntil").value
+      };
+      await fetch(base, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      e.target.reset();
+      document.getElementById("validUntil").value = "2026-12-25";
+      await loadNotices();
+    });
+
+    apiInput.addEventListener("change", loadNotices);
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+    function escapeJs(s) { return String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
+    loadNotices();
+  </script>
+</body>
+</html>
