@@ -18,3 +18,7 @@ A serverless campus and winter notice expiry checker built with **AWS Lambda (Fu
   "updated_at": "2026-12-18T10:00:00+00:00",
   "status": "ACTIVE"
 }
+## Backend Verification
+- **Service:** AWS Lambda (`WinterNoticesAPI`, Python 3.12) + DynamoDB (`WinterNotices`)
+- **CORS Fix:** Managed solely by Lambda Function URL settings (removed duplicate headers from `_response()` in `lambda_function.py`)
+- **Endpoint Check:** Verified `GET` returns `{"notices": []}` with `Auth: NONE` and a single `Access-Control-Allow-Origin: *` header
